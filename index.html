@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>路老師註冊流程（靜態版）</title>
+  <meta name="description" content="路老師註冊流程：三階段說明、狀態檢查機制與設計優點。" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <style>
+    :root{
+      --bg:#0b1220; --fg:#e6edf3; --muted:#9fb0c3; --card:#0f172a; --accent:#60a5fa;
+      --border:#233047; --code:#111827; --success:#10b981; --warning:#f59e0b; --error:#ef4444;
+    }
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;line-height:1.6}
+    .container{max-width:980px;margin:0 auto;padding:32px 20px}
+    h1,h2,h3,h4{line-height:1.25;margin:24px 0 12px}
+    h1{font-size:32px;letter-spacing:.2px;font-weight:700}
+    h2{font-size:24px;font-weight:600;color:var(--accent)}
+    h3{font-size:20px;font-weight:600;margin-top:32px}
+    h4{font-size:18px;font-weight:500;color:var(--muted)}
+    p,li{color:var(--fg);margin-bottom:8px}
+    .muted{color:var(--muted)}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;margin-bottom:24px}
+    .hr{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);border:0;margin:32px 0}
+    code, pre{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace}
+    .caption{font-size:12px;color:var(--muted);margin-top:6px}
+    .banner{width:100%;border-radius:12px;border:1px solid var(--border);background:#0c1526;min-height:160px;display:flex;align-items:center;justify-content:center;color:#8fb3ff}
+    /* Mermaid container */
+    .mermaid-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:24px}
+    /* Navigation */
+    .nav{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:24px}
+    .nav-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+    .nav-item{display:block;background:#101a32;border:1px solid var(--border);color:var(--fg);padding:12px 16px;border-radius:8px;text-decoration:none;transition:all 0.2s}
+    .nav-item:hover{border-color:var(--accent);background:#1a2332}
+    .nav-item .title{font-weight:600;display:block;margin-bottom:4px}
+    .nav-item .desc{font-size:14px;color:var(--muted)}
+    /* Table of Contents */
+    .toc{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:24px}
+    .toc h3{margin-top:0;color:var(--accent)}
+    .toc ul{list-style:none;padding:0;margin:0}
+    .toc li{margin:8px 0}
+    .toc a{color:var(--fg);text-decoration:none;display:block;padding:6px 0;border-left:3px solid transparent;padding-left:12px;transition:all 0.2s}
+    .toc a:hover{border-left-color:var(--accent);background:rgba(96,165,250,0.1)}
+    /* Phase cards */
+    .phase-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px;position:relative}
+    .phase-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--accent),var(--success));border-radius:12px 12px 0 0}
+    .phase-number{display:inline-block;background:var(--accent);color:var(--bg);width:32px;height:32px;border-radius:50%;text-align:center;line-height:32px;font-weight:600;margin-right:12px}
+    .phase-title{display:inline-block;font-size:18px;font-weight:600;vertical-align:top;margin-top:4px}
+    /* Status indicators */
+    .status-badge{display:inline-block;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:500;margin-left:8px}
+    .status-pending{background:rgba(245,158,11,0.2);color:var(--warning);border:1px solid var(--warning)}
+    .status-success{background:rgba(16,185,129,0.2);color:var(--success);border:1px solid var(--success)}
+    .status-error{background:rgba(239,68,68,0.2);color:var(--error);border:1px solid var(--error)}
+    /* Database tables */
+    .db-table{background:#0a0f1a;border:1px solid var(--border);border-radius:8px;padding:16px;margin:12px 0}
+    .db-table h4{margin:0 0 8px 0;color:var(--accent);font-size:16px}
+    .db-table .fields{color:var(--muted);font-size:14px;line-height:1.5}
+    /* Benefits grid */
+    .benefits-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:16px}
+    .benefit-card{background:#0a0f1a;border:1px solid var(--border);border-radius:8px;padding:16px}
+    .benefit-card h4{margin:0 0 8px 0;color:var(--accent)}
+    .benefit-card p{margin:0;font-size:14px;color:var(--muted)}
+    /* Link button row */
+    .actions{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0 0}
+    .btn{display:inline-block;background:#101a32;border:1px solid var(--border);color:var(--fg);padding:10px 14px;border-radius:10px;text-decoration:none;transition:all 0.2s}
+    .btn:hover{border-color:var(--accent);background:#1a2332}
+    /* Make mermaid diagram scrollable on small screens */
+    .diagram-scroll{overflow:auto}
+    /* Improve list spacing */
+    ul,ol{padding-left:1.2rem}
+    li+li{margin-top:.25rem}
+    /* Responsive */
+    @media (max-width: 768px) {
+      .container{padding:20px 16px}
+      .nav-grid{grid-template-columns:1fr}
+      .benefits-grid{grid-template-columns:1fr}
+    }
+  </style>
+
+  <!-- Mermaid (v10+) -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    // Initialize Mermaid with dark theme; ELK layout available in v10+
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: "loose",
+      theme: "dark",
+      flowchart: { diagramPadding: 8, curve: 'basis', htmlLabels: true, useMaxWidth: true, defaultRenderer: "dagre", nodeSpacing: 30, rankSpacing: 45, padding: 8, layout: "elk" }
+    });
+  </script>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>路老師註冊流程（靜態文件）</h1>
+      <p class="muted">版本：2025-09-13｜說明：三階段註冊流程、狀態檢查機制與設計優點</p>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="nav">
+      <div class="nav-grid">
+        <a href="#overview" class="nav-item">
+          <span class="title">📋 流程概述</span>
+          <span class="desc">整體流程架構說明</span>
+        </a>
+        <a href="#diagram" class="nav-item">
+          <span class="title">📊 流程圖</span>
+          <span class="desc">視覺化流程圖表</span>
+        </a>
+        <a href="#phases" class="nav-item">
+          <span class="title">🔄 分階段說明</span>
+          <span class="desc">詳細階段流程</span>
+        </a>
+        <a href="#status" class="nav-item">
+          <span class="title">🔍 狀態檢查</span>
+          <span class="desc">權限控制機制</span>
+        </a>
+        <a href="#benefits" class="nav-item">
+          <span class="title">✨ 設計優點</span>
+          <span class="desc">系統優勢分析</span>
+        </a>
+        <a href="#summary" class="nav-item">
+          <span class="title">📋 流程總結</span>
+          <span class="desc">核心重點整理</span>
+        </a>
+      </div>
+    </nav>
+
+    <!-- Table of Contents -->
+    <section class="toc">
+      <h3>📑 目錄</h3>
+      <ul>
+        <li><a href="#overview">一、流程概述</a></li>
+        <li><a href="#diagram">二、流程圖</a></li>
+        <li><a href="#phases">三、分階段說明</a>
+          <ul>
+            <li><a href="#phase-1">第一階段：初始資料填寫</a></li>
+            <li><a href="#phase-2">第二階段：屬性資料填寫</a></li>
+            <li><a href="#phase-3">第三階段：人工審核</a></li>
+          </ul>
+        </li>
+        <li><a href="#status">四、狀態檢查機制</a></li>
+        <li><a href="#benefits">五、設計優點</a></li>
+        <li><a href="#summary">六、流程總結</a></li>
+      </ul>
+    </section>
+
+    <div class="hr"></div>
+
+    <section id="diagram" class="mermaid-card">
+      <h2>二、流程圖</h2>
+      <div class="diagram-scroll">
+        <pre class="mermaid">
+flowchart TD
+    A1["第一階段：初始資料填寫"] -- 輸入<br>—Email <br>—登入密碼<br>—路老師服務通用 LINE 名稱 --> A2["【下一步】 按鈕"]
+    A2 --> B1["第二階段：屬性資料填寫"]
+    B1 -- 寫入 DB：road_teachers / person_languages / person_licenses --> B2["填寫完成"]
+    B2 --> C1["第三階段：人工審核"]
+    C1 -- "管理員審核（約 2-3 工作天）" --> C2{"審核結果"}
+    C2 -- 通過 --> D1["更新 current_status_id → 實習路老師"]
+    D1 --> D2["邀請加入 LINE 公開溝通群組"]
+    D2 --> D3["註冊流程完成 ✅"]
+    C2 -- 退件 --> E1["填寫退件原因"]
+    E1 --> E2["將錯誤訊息顯示於註冊畫面"]
+
+    B1 --> DB1["road_teachers
+— 姓名、性別、生日、身分證、地址、手機、Email、LINE ID、
+  職業、服務單位、最高學歷、current_status_id"] & DB2["person_languages
+— 語言 + 熟練度"] & DB3["person_licenses
+— 駕照 + 有效日期"]
+    DB1 --> DB4["qualification_statuses
+— 註冊路老師 / 實習路老師 / 合格路老師"] & DB5["teacher_status_history
+— 狀態變更歷程：from → to + changed_by"]
+
+    classDef db fill:#f0f9ff,stroke:#0066cc,stroke-width:1px,color:#000;
+    class DB1,DB2,DB3,DB4,DB5 db;
+        </pre>
+      </div>
+      <p class="caption">註：已啟用 ELK 版面配置，提升大型圖的可讀性。</p>
+    </section>
+
+    <div class="hr"></div>
+
+    <section id="overview" class="card">
+      <h2>一、流程概述</h2>
+      <p>整體流程分為三個階段，新增「<code>current_status_id</code> 預設為 <code>NULL</code>」機制，將狀態作為能否進入系統的關鍵檢查點。僅通過人工審核並更新狀態後，才能正常使用系統功能。</p>
+    </section>
+
+    <div class="hr"></div>
+
+    <section id="phases" class="card">
+      <h2>三、分階段說明</h2>
+      
+      <!-- Phase 1 -->
+      <div id="phase-1" class="phase-card">
+        <div class="phase-number">1</div>
+        <div class="phase-title">初始資料填寫</div>
+        <span class="status-badge status-pending">由用戶填寫</span>
+       
+        
+        <h4>📝 使用者操作步驟</h4>
+        <ol>
+          <li>輸入 <strong>Email</strong> 作為登入帳號</li>
+          <li>設定 <strong>登入密碼</strong></li>
+          <li>填寫 <strong>路老師服務通用 LINE 名稱</strong></li>
+          <li>點擊「下一步」進入第二階段</li>
+        </ol>
+      </div>
+
+      <!-- Phase 2 -->
+      <div id="phase-2" class="phase-card">
+        <div class="phase-number">2</div>
+        <div class="phase-title">屬性資料填寫</div>
+        <span class="status-badge status-pending">資料收集</span>
+        
+        <h4>📋 填寫內容</h4>
+        <p>使用者填寫更多詳細屬性資料，系統將寫入以下資料表：</p>
+        
+        <div class="db-table">
+          <h4>資料庫表：road_teachers</h4>
+          <div class="fields">
+            <strong>基本欄位：</strong>姓名、性別、生日、身分證字號、居住/通訊地址、手機、Email、LINE ID、職業、服務單位、最高學歷<br>
+            <strong>重要更新：</strong><code>current_status_id</code> 預設為 <code>NULL</code>，表示尚未具備有效角色，無法使用系統功能
+          </div>
+        </div>
+        
+        <div class="db-table">
+          <h4>資料庫表：person_languages</h4>
+          <div class="fields">紀錄語言與熟練度</div>
+        </div>
+        
+        <div class="db-table">
+          <h4>資料庫表：person_licenses</h4>
+          <div class="fields">紀錄駕照類別與有效日期</div>
+        </div>
+        
+        <div class="db-table">
+          <h4>資料庫表：teacher_status_history</h4>
+          <div class="fields">系統自動建立，紀錄首次註冊狀態，方便後續狀態追蹤</div>
+        </div>
+      </div>
+
+      <!-- Phase 3 -->
+      <div id="phase-3" class="phase-card">
+        <div class="phase-number">3</div>
+        <div class="phase-title">人工審核</div>
+        <span class="status-badge status-pending">審核步驟</span>
+        
+        <h4>👨‍💼 管理員審核流程</h4>
+        <ol>
+          <li>管理員接收新註冊通知</li>
+          <li>進行人工審查（約需 2–3 個工作天）</li>
+        </ol>
+        
+        <h4>📊 審核結果處理</h4>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px;">
+          <div style="background: rgba(16,185,129,0.1); border: 1px solid var(--success); border-radius: 8px; padding: 16px;">
+            <h4 style="color: var(--success); margin: 0 0 8px 0;">✅ 通過</h4>
+            <ul style="margin: 0; font-size: 14px;">
+              <li>更新 <code>current_status_id</code> → 對應狀態（如「實習路老師」）</li>
+              <li>新增 <code>teacher_status_history</code></li>
+              <li>發送通知，邀請加入 LINE 公開溝通群組</li>
+              <li>註冊流程完成</li>
+            </ul>
+          </div>
+          <div style="background: rgba(239,68,68,0.1); border: 1px solid var(--error); border-radius: 8px; padding: 16px;">
+            <h4 style="color: var(--error); margin: 0 0 8px 0;">❌ 退件</h4>
+            <ul style="margin: 0; font-size: 14px;">
+              <li>填寫退件原因</li>
+              <li>將錯誤訊息顯示於註冊畫面</li>
+              <li>提示補件或重新申請</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="hr"></div>
+
+    <section id="status" class="card">
+      <h2>四、狀態檢查機制</h2>
+      
+      <h3>🔍 權限控制邏輯</h3>
+      <p>系統透過 <code>current_status_id</code> 欄位進行權限控制，確保只有通過審核的使用者才能使用系統功能。</p>
+      
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0;">
+        <div style="background: rgba(239,68,68,0.1); border: 1px solid var(--error); border-radius: 8px; padding: 16px;">
+          <h4 style="color: var(--error); margin: 0 0 12px 0;">❌ current_status_id = NULL</h4>
+          <ul style="margin: 0; font-size: 14px;">
+            <li>阻止使用系統功能</li>
+            <li>顯示「路老師 LINE OA 的 QR Code」</li>
+            <li>顯示使用者於第一階段輸入的資料</li>
+            <li>提示等待審核完成</li>
+          </ul>
+        </div>
+        
+        <div style="background: rgba(16,185,129,0.1); border: 1px solid var(--success); border-radius: 8px; padding: 16px;">
+          <h4 style="color: var(--success); margin: 0 0 12px 0;">✅ current_status_id 有值</h4>
+          <ul style="margin: 0; font-size: 14px;">
+            <li>依狀態顯示對應權限</li>
+            <li>開放相應系統功能</li>
+            <li>可正常使用路老師服務</li>
+            <li>狀態管理明確</li>
+          </ul>
+        </div>
+      </div>
+      
+      <h3>🛡️ 安全優勢</h3>
+      <p>此機制確保「尚未審核完成」的帳號無法誤用系統，提升整體安全性與使用者體驗。</p>
+    </section>
+
+    <div class="hr"></div>
+
+    <section id="benefits" class="card">
+      <h2>五、設計優點</h2>
+      
+      <div class="benefits-grid">
+        <div class="benefit-card">
+          <h4>🔒 安全性提升</h4>
+          <p>未審核帳號無法使用主要功能，有效降低誤操作風險，確保系統安全。</p>
+        </div>
+        
+        <div class="benefit-card">
+          <h4>📈 可擴展性</h4>
+          <p>後續若有更多狀態（如停權、暫停），可沿用同一邏輯控管，易於維護。</p>
+        </div>
+        
+        <div class="benefit-card">
+          <h4>📊 歷程追溯</h4>
+          <p>所有狀態變化透過 <code>teacher_status_history</code> 保存，便於查詢與稽核。</p>
+        </div>
+        
+        <div class="benefit-card">
+          <h4>🎯 使用者體驗</h4>
+          <p>明確的狀態指示讓使用者清楚了解當前狀況，減少困惑。</p>
+        </div>
+        
+        <div class="benefit-card">
+          <h4>⚡ 系統效能</h4>
+          <p>簡單的狀態檢查機制，不影響系統效能，快速響應。</p>
+        </div>
+        
+        <div class="benefit-card">
+          <h4>🔧 維護便利</h4>
+          <p>統一的狀態管理邏輯，便於後續功能擴展與問題排查。</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="hr"></div>
+
+    <section id="summary" class="card">
+      <h2>六、流程總結</h2>
+      
+      <div style="background: rgba(96,165,250,0.1); border: 1px solid var(--accent); border-radius: 12px; padding: 20px; margin: 20px 0;">
+        <h3 style="color: var(--accent); margin: 0 0 16px 0;">🎯 核心設計理念</h3>
+        <p style="margin: 0 0 16px 0;">透過 <code>current_status_id</code> 欄位作為權限控制的核心，確保只有通過人工審核的使用者才能使用系統功能，提升安全性與使用者體驗。</p>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px;">
+          <div style="text-align: center;">
+            <div style="font-size: 24px; margin-bottom: 8px;">📝</div>
+            <div style="font-weight: 600; margin-bottom: 4px;">三階段流程</div>
+            <div style="font-size: 14px; color: var(--muted);">初始填寫 → 屬性填寫 → 人工審核</div>
+          </div>
+          <div style="text-align: center;">
+            <div style="font-size: 24px; margin-bottom: 8px;">🔒</div>
+            <div style="font-weight: 600; margin-bottom: 4px;">狀態控制</div>
+            <div style="font-size: 14px; color: var(--muted);">NULL = 未審核，有值 = 已審核</div>
+          </div>
+          <div style="text-align: center;">
+            <div style="font-size: 24px; margin-bottom: 8px;">📊</div>
+            <div style="font-weight: 600; margin-bottom: 4px;">歷程追蹤</div>
+            <div style="font-size: 14px; color: var(--muted);">完整狀態變更記錄</div>
+          </div>
+        </div>
+      </div>
+      
+      <h3>📋 技術實作重點</h3>
+      <ul>
+        <li><strong>資料庫設計：</strong>使用 <code>current_status_id</code> 作為權限控制欄位</li>
+        <li><strong>狀態管理：</strong>透過 <code>teacher_status_history</code> 記錄所有狀態變更</li>
+        <li><strong>使用者體驗：</strong>明確的狀態指示與流程引導</li>
+        <li><strong>安全性：</strong>未審核帳號無法使用主要功能</li>
+      </ul>
+    </section>
+
+    <footer class="muted" style="margin:28px 0 8px">
+      <div class="hr"></div>
+      <p>© 2025 路老師註冊流程說明．此頁為純前端靜態文件，便於對外說明與審閱。</p>
+      <p style="margin-top: 8px; font-size: 14px;">此頁面由 <strong>Zii Wong@ITSmart</strong> 維護</p>
+    </footer>
+  </main>
+</body>
+</html>
+
